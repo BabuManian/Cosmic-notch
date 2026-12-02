@@ -1716,7 +1716,10 @@ impl Island {
             state.synced = Some(size);
             tasks.push(set_input_zone(id, vec![geometry::pill_bounds(size, geometry::MAX, PanelAnchor::Top)]));
             let radius = radii.pill(state.expanded);
-            let region = transparent.then(|| geometry::blur_region(size, radius, geometry::MAX, PanelAnchor::Top));
+            // Liquid glass: the expanded island stays clear (no frost) so the
+            // desktop shows through instead of a dark blurred slab.
+            let region = (transparent && !state.expanded)
+                .then(|| geometry::blur_region(size, radius, geometry::MAX, PanelAnchor::Top));
             tasks.push(blur(id, region).discard());
         }
         Task::batch(tasks)

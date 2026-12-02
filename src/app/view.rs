@@ -1779,6 +1779,9 @@ pub(super) fn plate_style(theme: &cosmic::Theme, radius: [f32; 4]) -> container:
     }
 }
 
+/// How much of the theme's glass alpha the island keeps when frosted.
+const LIQUID_PILL_ALPHA: f32 = 0.55;
+
 /// The island itself; `glow` (0–1) tints its border and background with the
 /// accent color, while a file is held over it and right after a drop.
 fn pill_style(
@@ -1793,10 +1796,37 @@ fn pill_style(
     let radius = geometry::pill_radius(Radii::from_theme(cosmic).pill(expanded), size);
     let accent = Color::from(cosmic.accent_color());
     let border_width = 1.0 + glow;
-    let border_color = mix(bg.divider.into(), accent, glow);
-    let base = Color::from(bg.base);
+    let glass = theme.transparent && !solid;
+    // Liquid glass: thinner fill and a bright specular rim when frosted.
+    let rim = if glass {
+        Color { r: 1.0, g: 1.0, b: 1.0, a: 0.22 }
+    } else {
+        bg.divider.into()
+    };
+    let border_color = mix(rim, accent, glow);
+    let mut base = Color::from(bg.base);
+    if glass && !expanded {
+        base.a *= LIQUID_PILL_ALPHA;
+    }
+    let fill = mix(base, Color { a: base.a, ..accent }, 0.12 * glow);
+    let background: cosmic::iced::Background = if glass {
+        let lift = |c: Color, k: f32, a: f32| Color {
+            r: c.r + (1.0 - c.r) * k,
+            g: c.g + (1.0 - c.g) * k,
+            b: c.b + (1.0 - c.b) * k,
+            a: (c.a + a).min(1.0),
+        };
+        cosmic::iced::Background::Gradient(cosmic::iced::Gradient::Linear(
+            cosmic::iced::gradient::Linear::new(cosmic::iced::Radians(std::f32::consts::PI))
+                .add_stop(0.0, lift(fill, 0.20, 0.08))
+                .add_stop(0.5, fill)
+                .add_stop(1.0, Color { a: fill.a * 0.8, ..fill }),
+        ))
+    } else {
+        fill.into()
+    };
     container::Style {
-        background: Some(mix(base, Color { a: base.a, ..accent }, 0.12 * glow).into()),
+        background: Some(background),
         text_color: Some(bg.on.into()),
         icon_color: Some(bg.on.into()),
         border: cosmic::iced::Border {

@@ -1,5 +1,18 @@
 # cosmic-ext-island
 
+> **Liquid-glass fork.** This is a fork of
+> [Nieuport-Labs/Cosmic-notch](https://github.com/Nieuport-Labs/Cosmic-notch)
+> (Dynamic Island for COSMIC) — all credit for the island goes to the original
+> developers at **Nieuport-Labs**. Changes in this fork:
+> - Liquid-glass pill: top-lit white sheen gradient and a bright specular rim;
+>   the compact pill keeps 55% of the theme's glass alpha.
+> - No background blur while expanded/hovered, so the desktop shows through
+>   instead of a dark frosted slab.
+> - Temperatures shown in °F instead of °C.
+>
+> Licensed under the same GPL terms as upstream.
+
+
 English · [Česky](README.cs.md)
 
 ![The compact island](res/screenshots/compact.png)

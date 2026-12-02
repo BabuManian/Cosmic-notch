@@ -143,13 +143,14 @@ pub fn kind(code: u8) -> &'static str {
 
 /// A temperature as people write it: "−3 °C".
 pub fn format_temperature(celsius: f32) -> String {
-    let rounded = celsius.round();
+    // Shown in Fahrenheit (local preference).
+    let rounded = (celsius * 9.0 / 5.0 + 32.0).round();
     // Rounding can give −0.
     let rounded = if rounded == 0.0 { 0.0 } else { rounded };
     if rounded < 0.0 {
-        format!("−{} °C", -rounded)
+        format!("−{} °F", -rounded)
     } else {
-        format!("{rounded} °C")
+        format!("{rounded} °F")
     }
 }
 
