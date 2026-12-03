@@ -12,6 +12,15 @@
 > - Live HUD: volume, screen-brightness and charger changes drop down below
 >   the compact island for a moment, with a level bar.
 > - The rim breathes with the accent colour while music plays.
+> - Desktop notifications drop down from the island (watched over D-Bus, the
+>   notification daemon still keeps them), with the sender's app icon; the last
+>   three are listed on the home page.
+> - Quick actions on the home page: screenshot, terminal, files, settings,
+>   keep awake, mute microphone, silence banners and lock; toggles that are on
+>   show a small icon in the compact island.
+> - Low-battery warning at 20% and 10%.
+> - Clipboard history fixed when the panel launches the island (it opens its
+>   own Wayland connection instead of the panel's `WAYLAND_SOCKET`).
 >
 > Licensed under the same GPL terms as upstream.
 
