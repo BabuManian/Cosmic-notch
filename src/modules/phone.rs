@@ -49,6 +49,8 @@ pub struct Notification {
     pub title: String,
     pub text: String,
     pub at: DateTime<Local>,
+    /// Icon of the app that sent it: a theme icon name or a file path.
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -289,7 +291,7 @@ async fn watch_notifications(
             },
             None => false,
         };
-        if from_service && output.send(Notification { app, title, text, at: Local::now() }).is_err() {
+        if from_service && output.send(Notification { app, title, text, at: Local::now(), icon: None }).is_err() {
             break;
         }
     }
@@ -420,7 +422,7 @@ async fn kde_notification(connection: &zbus::Connection, path: &str, public_id: 
         }
     };
     let (app, title, text) = (text("appName").await, text("title").await, text("text").await);
-    (!title.is_empty() || !text.is_empty()).then(|| Notification { app, title, text, at: Local::now() })
+    (!title.is_empty() || !text.is_empty()).then(|| Notification { app, title, text, at: Local::now(), icon: None })
 }
 
 /// Files to the phone, for the shelf's share page.

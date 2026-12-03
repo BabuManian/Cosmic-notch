@@ -57,7 +57,7 @@ async fn run(output: &mut mpsc::Sender<Notification>) -> zbus::Result<()> {
         if header.member().is_none_or(|m| m.as_str() != "Notify") {
             continue;
         }
-        let Ok((app, _, _, summary, body, _, hints, _)) = msg.body().deserialize::<NotifyArgs>() else {
+        let Ok((app, _, app_icon, summary, body, _, hints, _)) = msg.body().deserialize::<NotifyArgs>() else {
             continue;
         };
         // Transient chatter (volume OSD feedback and the like) stays quiet.
@@ -69,6 +69,7 @@ async fn run(output: &mut mpsc::Sender<Notification>) -> zbus::Result<()> {
             title: strip_markup(&summary),
             text: strip_markup(&body),
             at: chrono::Local::now(),
+            icon: icon_for(&app_icon, &hints, &app),
         };
         if notification.title.is_empty() && notification.text.is_empty() {
             continue;
@@ -100,4 +101,21 @@ fn strip_markup(text: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The sender's icon: what it named, else its desktop entry, else its name.
+fn icon_for(app_icon: &str, hints: &HashMap<String, OwnedValue>, _app: &str) -> Option<String> {
+    let hint = |key: &str| {
+        hints
+            .get(key)
+            .and_then(|v| String::try_from(v.try_clone().ok()?).ok())
+            .filter(|s| !s.is_empty())
+    };
+    let icon = app_icon.trim();
+    if !icon.is_empty() {
+        return Some(icon.trim_start_matches("file://").to_string());
+    }
+    hint("image-path")
+        .map(|p| p.trim_start_matches("file://").to_string())
+        .or_else(|| hint("desktop-entry"))
 }

@@ -249,6 +249,18 @@ pub(super) fn notification_row(
     let app = if notification.app.is_empty() { fl!("phone") } else { notification.app.clone() };
     let initial = app.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
     let size = if banner { 38.0 } else { 32.0 };
+    let app_icon = notification.icon.as_ref().map(|icon| {
+        let handle = if icon.starts_with('/') {
+            widget::icon::from_path(std::path::PathBuf::from(icon))
+        } else {
+            widget::icon::from_name(icon.clone()).size(64).handle()
+        };
+        container(widget::icon(handle).size((size * 0.72) as u16))
+            .width(Length::Fixed(size))
+            .height(Length::Fixed(size))
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center)
+    });
     let avatar = container(font::heading(initial).font(font::bold()))
         .width(Length::Fixed(size))
         .height(Length::Fixed(size))
@@ -298,7 +310,10 @@ pub(super) fn notification_row(
         );
     }
     widget::Row::new()
-        .push(avatar)
+        .push(match app_icon {
+            Some(icon) => Element::from(icon),
+            None => Element::from(avatar),
+        })
         .push(text)
         .spacing(spacing.space_s)
         .align_y(Alignment::Center)
