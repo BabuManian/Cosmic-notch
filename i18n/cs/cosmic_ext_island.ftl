@@ -185,3 +185,5 @@ alarms-hint = Vyber dny, kdy se má budík opakovat; bez dnů zazvoní jednou. B
 timer-popup = Větší okno, když běží
 timer-popup-hint = Běžící časovač nebo stopky visí pod kompaktním ostrovem i s tlačítky. Vypnuté ukazuje jen čas vedle hodin.
 phone-actions = Akce
+
+notifications = Oznámení

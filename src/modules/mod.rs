@@ -7,6 +7,7 @@ pub mod localsend;
 pub mod lyrics;
 pub mod maximized;
 pub mod media;
+pub mod notify;
 pub mod phone;
 pub mod pulse;
 pub mod shelf;

@@ -213,7 +213,20 @@ impl Island {
         if let Some(greeting) = self.greeting() {
             page = page.push(greeting);
         }
-        page.push(body).into()
+        page = page.push(body);
+        // The last desktop notifications, newest first.
+        if !self.notif_log.is_empty() {
+            let mut list = widget::Column::new().spacing(spacing.space_xs).push(
+                font::caption(fl!("notifications"))
+                    .font(font::semibold())
+                    .class(cosmic::theme::Text::Custom(secondary_text)),
+            );
+            for notification in self.notif_log.iter().take(3) {
+                list = list.push(super::phone::notification_row(notification, self.now, false));
+            }
+            page = page.push(list);
+        }
+        page.into()
     }
 }
 

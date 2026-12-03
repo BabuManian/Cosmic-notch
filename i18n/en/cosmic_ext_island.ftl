@@ -182,3 +182,5 @@ alarms-hint = Pick days to repeat an alarm; without days it rings once. Alarms r
 timer-popup = Larger popup while running
 timer-popup-hint = A running timer or stopwatch hangs below the compact island with its buttons. Off, only its time shows next to the clock.
 phone-actions = Actions
+
+notifications = Notifications

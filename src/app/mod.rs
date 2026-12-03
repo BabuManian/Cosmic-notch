@@ -254,6 +254,10 @@ pub struct Island {
     /// A notification dropping down from the compact island, with its number.
     banner: Option<(crate::modules::phone::Notification, u64)>,
     banner_generation: u64,
+    /// The banner is a desktop notification, not one from the phone.
+    banner_desktop: bool,
+    /// Recent desktop notifications, newest first.
+    notif_log: std::collections::VecDeque<crate::modules::phone::Notification>,
     /// Volume, brightness or charger change shown below the compact island.
     hud: Option<(crate::modules::hud::Hud, u64)>,
     hud_generation: u64,
@@ -373,6 +377,8 @@ pub enum Message {
     PhoneAction(crate::modules::phone::Action),
     /// A notification's time in the compact island is over.
     BannerElapsed(u64),
+    /// A desktop notification was sent (the daemon shows it too).
+    Notified(crate::modules::phone::Notification),
     Hud(crate::modules::hud::Hud),
     HudElapsed(u64),
     Timer(timer::Message),
@@ -459,6 +465,8 @@ impl cosmic::Application for Island {
             phone_log: Default::default(),
             banner: None,
             banner_generation: 0,
+            banner_desktop: false,
+            notif_log: Default::default(),
             hud: None,
             hud_generation: 0,
             timers: Default::default(),
@@ -1192,6 +1200,20 @@ impl cosmic::Application for Island {
                     self.restart_compact_content();
                 }
             }
+            Message::Notified(notification) => {
+                self.notif_log.push_front(notification.clone());
+                self.notif_log.truncate(20);
+                if !self.surfaces.values().any(|s| s.expanded) {
+                    self.banner_generation += 1;
+                    self.banner = Some((notification, self.banner_generation));
+                    self.banner_desktop = true;
+                    self.restart_compact_content();
+                    return delayed(
+                        Duration::from_secs(6),
+                        Message::BannerElapsed(self.banner_generation),
+                    );
+                }
+            }
             Message::BannerElapsed(generation) => {
                 if self.banner.as_ref().is_some_and(|(_, g)| *g == generation) {
                     self.banner = None;
@@ -1315,6 +1337,7 @@ impl cosmic::Application for Island {
             }),
             Subscription::run(media::watch).map(Message::Media),
             Subscription::run(crate::modules::hud::watch).map(Message::Hud),
+            Subscription::run(crate::modules::notify::watch).map(Message::Notified),
             Subscription::run(crate::ipc::serve).map(Message::Ipc),
             self.core
                 .watch_config::<PanelKeys>(PANEL_CONFIG_ID)
@@ -1574,8 +1597,14 @@ impl Island {
             // Opening on what dropped down: its tab.
             if self.timers.ringing.is_some() && self.shows(Tab::Timer) {
                 self.tab = Tab::Timer;
-            } else if self.banner.take().is_some() && self.shows(Tab::Phone) {
-                self.tab = Tab::Phone;
+            } else if self.banner.take().is_some() {
+                if std::mem::take(&mut self.banner_desktop) {
+                    if self.shows(Tab::Home) {
+                        self.tab = Tab::Home;
+                    }
+                } else if self.shows(Tab::Phone) {
+                    self.tab = Tab::Phone;
+                }
             }
             self.tabs_overflow = false;
         }

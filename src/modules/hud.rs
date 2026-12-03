@@ -103,6 +103,7 @@ fn watch_sysfs(tx: &Tx) {
     let mut last_bright = backlight.as_ref().and_then(|d| read_num(&d.join("brightness")));
     let mut last_ac = ac.as_ref().and_then(|d| read_num(&d.join("online")));
     let mut ticks = 0u32;
+    let mut warned = 0u8;
     loop {
         std::thread::sleep(Duration::from_millis(120));
         ticks = ticks.wrapping_add(1);
@@ -112,6 +113,23 @@ fn watch_sysfs(tx: &Tx) {
                 last_bright = now;
                 if tx.send(Hud::Brightness((now.unwrap_or(0.0) / max).clamp(0.0, 1.0))).is_err() {
                     return;
+                }
+            }
+        }
+        // Battery running low (unplugged): warn once at 20 % and again at 10 %.
+        if ticks % 40 == 0 {
+            let charging = ac.as_ref().and_then(|d| read_num(&d.join("online"))).unwrap_or(0.0) > 0.0;
+            let level = battery.as_ref().and_then(|b| read_num(&b.join("capacity")));
+            if let Some(level) = level {
+                let level = level as u8;
+                let step = if level <= 10 { 2 } else if level <= 20 { 1 } else { 0 };
+                if charging || step == 0 {
+                    warned = 0;
+                } else if step > warned {
+                    warned = step;
+                    if tx.send(Hud::Power { charging: false, level }).is_err() {
+                        return;
+                    }
                 }
             }
         }

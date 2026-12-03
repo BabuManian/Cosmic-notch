@@ -55,6 +55,7 @@ impl Island {
                 }
                 self.banner_generation += 1;
                 self.banner = Some((notification, self.banner_generation));
+                self.banner_desktop = false;
                 self.restart_compact_content();
                 return delayed(BANNER_TIME, Message::BannerElapsed(self.banner_generation));
             }
@@ -239,7 +240,7 @@ fn status_line(phone: &Phone) -> Element<'static, Message> {
 
 /// One notification: the app's initial on a round plate, the app and when,
 /// its title and text.
-fn notification_row(
+pub(super) fn notification_row(
     notification: &Notification,
     now: chrono::DateTime<chrono::Local>,
     banner: bool,
