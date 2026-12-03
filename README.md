@@ -9,6 +9,9 @@
 > - No background blur while expanded/hovered, so the desktop shows through
 >   instead of a dark frosted slab.
 > - Temperatures shown in °F instead of °C.
+> - Live HUD: volume, screen-brightness and charger changes drop down below
+>   the compact island for a moment, with a level bar.
+> - The rim breathes with the accent colour while music plays.
 >
 > Licensed under the same GPL terms as upstream.
 

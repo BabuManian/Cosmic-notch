@@ -2,6 +2,7 @@ pub mod audio;
 pub mod clipboard;
 pub mod calendar;
 pub mod clock;
+pub mod hud;
 pub mod localsend;
 pub mod lyrics;
 pub mod maximized;

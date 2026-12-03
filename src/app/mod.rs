@@ -254,6 +254,9 @@ pub struct Island {
     /// A notification dropping down from the compact island, with its number.
     banner: Option<(crate::modules::phone::Notification, u64)>,
     banner_generation: u64,
+    /// Volume, brightness or charger change shown below the compact island.
+    hud: Option<(crate::modules::hud::Hud, u64)>,
+    hud_generation: u64,
     timers: timer::Timers,
     /// Tabs that did not fit the header are shown below it.
     tabs_overflow: bool,
@@ -370,6 +373,8 @@ pub enum Message {
     PhoneAction(crate::modules::phone::Action),
     /// A notification's time in the compact island is over.
     BannerElapsed(u64),
+    Hud(crate::modules::hud::Hud),
+    HudElapsed(u64),
     Timer(timer::Message),
     /// The timer ran out.
     TimerDone,
@@ -454,6 +459,8 @@ impl cosmic::Application for Island {
             phone_log: Default::default(),
             banner: None,
             banner_generation: 0,
+            hud: None,
+            hud_generation: 0,
             timers: Default::default(),
             tabs_overflow: false,
             tab_scrolled: None,
@@ -1166,6 +1173,25 @@ impl cosmic::Application for Island {
                     return cosmic::iced::Task::<()>::future(crate::modules::phone::act(phone, action)).discard();
                 }
             }
+            Message::Hud(hud) => {
+                // Open, the island has its own controls; the HUD is for the compact pill.
+                if self.surfaces.values().any(|s| s.expanded) {
+                    return Task::none();
+                }
+                self.hud_generation += 1;
+                let appearing = self.hud.is_none();
+                self.hud = Some((hud, self.hud_generation));
+                if appearing {
+                    self.restart_compact_content();
+                }
+                return delayed(HUD_TIME, Message::HudElapsed(self.hud_generation));
+            }
+            Message::HudElapsed(generation) => {
+                if self.hud.as_ref().is_some_and(|(_, g)| *g == generation) {
+                    self.hud = None;
+                    self.restart_compact_content();
+                }
+            }
             Message::BannerElapsed(generation) => {
                 if self.banner.as_ref().is_some_and(|(_, g)| *g == generation) {
                     self.banner = None;
@@ -1288,6 +1314,7 @@ impl cosmic::Application for Island {
                 _ => None,
             }),
             Subscription::run(media::watch).map(Message::Media),
+            Subscription::run(crate::modules::hud::watch).map(Message::Hud),
             Subscription::run(crate::ipc::serve).map(Message::Ipc),
             self.core
                 .watch_config::<PanelKeys>(PANEL_CONFIG_ID)
@@ -1321,6 +1348,10 @@ impl cosmic::Application for Island {
             }))
         {
             subscriptions.push(window::frames().map(|(_, at)| Message::Frame(at)));
+        }
+        if animating && self.breathing() {
+            // The rim breathes slowly while music plays; 20 fps is plenty for it.
+            subscriptions.push(cosmic::iced::time::every(Duration::from_millis(50)).map(Message::Frame));
         }
         if self.config.google_tasks {
             // Often while the tasks are on screen, now and then otherwise; opening the tab syncs too.
@@ -1454,7 +1485,13 @@ impl Island {
     /// Something hangs below the compact island: a notification, a ringing
     /// alarm, or a running timer shown large.
     pub(super) fn drops_down(&self) -> bool {
-        self.banner.is_some() || self.timers.ringing.is_some() || self.timer_popup_shown()
+        self.hud.is_some() || self.banner.is_some() || self.timers.ringing.is_some() || self.timer_popup_shown()
+    }
+
+    /// Music is playing on the compact island, so its rim breathes.
+    pub(super) fn breathing(&self) -> bool {
+        self.media.as_ref().is_some_and(|m| matches!(m.status, crate::modules::media::Status::Playing))
+            && !self.surfaces.values().any(|s| s.expanded)
     }
 
     /// The compact island's content changed shape: fade it in anew.
@@ -1967,6 +2004,9 @@ fn next_line(next: &NextLine) -> impl cosmic::iced::futures::Stream<Item = ()> +
 fn detect_share_targets() -> Task<Message> {
     cosmic::task::future(async { Message::ShareTargets(shelf::detect_share_targets().await) })
 }
+
+/// How long a volume/brightness/charger HUD stays after the last change.
+const HUD_TIME: Duration = Duration::from_millis(1600);
 
 fn delayed(delay: Duration, message: Message) -> Task<Message> {
     cosmic::task::future(async move {

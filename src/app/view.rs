@@ -79,6 +79,16 @@ impl Island {
         let content = fade(content, opacity, scale);
 
         let solid = self.config.solid_background;
+        // A slow breath of accent along the rim while music plays.
+        let breath = if self.breathing() && !geometry::reduced_motion() {
+            let t = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs_f32() % 1000.0)
+                .unwrap_or(0.0);
+            0.5 + 0.5 * (t * std::f32::consts::TAU * 0.35).sin()
+        } else {
+            0.0
+        };
         let pill = container(measure(content, move |s| Message::Measured(id, s)))
             .width(Length::Fixed(size.width))
             .height(Length::Fixed(size.height))
@@ -86,7 +96,7 @@ impl Island {
             .align_y(Alignment::Start)
             .clip(true)
             .class(cosmic::theme::Container::custom(move |theme| {
-                pill_style(theme, size, expanded, glow, solid)
+                pill_style(theme, size, expanded, glow, solid, breath)
             }));
 
         let pill = widget::mouse_area(pill)
@@ -116,7 +126,9 @@ impl Island {
         let below = if self.timers.ringing.is_some() {
             self.timer_drop_down()
         } else {
-            self.banner_view().or_else(|| self.timer_drop_down())
+            self.hud_view()
+                .or_else(|| self.banner_view())
+                .or_else(|| self.timer_drop_down())
         };
         let Some(below) = below else {
             return self.compact_view(height, opacity, false);
@@ -1790,6 +1802,7 @@ fn pill_style(
     expanded: bool,
     glow: f32,
     solid: bool,
+    breath: f32,
 ) -> container::Style {
     let cosmic = theme.cosmic();
     let bg = cosmic.background(theme.transparent && !solid);
@@ -1803,7 +1816,7 @@ fn pill_style(
     } else {
         bg.divider.into()
     };
-    let border_color = mix(rim, accent, glow);
+    let border_color = mix(mix(rim, accent, 0.15 + 0.55 * breath), accent, glow);
     let mut base = Color::from(bg.base);
     if glass && !expanded {
         base.a *= LIQUID_PILL_ALPHA;
@@ -1836,5 +1849,86 @@ fn pill_style(
         },
         shadow: Default::default(),
         snap: true,
+    }
+}
+
+impl Island {
+    /// Volume, brightness or the charger, dropping down from the compact island.
+    pub(super) fn hud_view(&self) -> Option<Element<'_, Message>> {
+        use crate::modules::hud::Hud;
+        let (hud, _) = self.hud.as_ref()?;
+        let spacing = cosmic::theme::spacing();
+        let (icon_name, level, label, charge) = match *hud {
+            Hud::Volume { level, muted } => {
+                let name = if muted || level <= 0.0 {
+                    "audio-volume-muted-symbolic"
+                } else if level < 0.34 {
+                    "audio-volume-low-symbolic"
+                } else if level < 0.67 {
+                    "audio-volume-medium-symbolic"
+                } else {
+                    "audio-volume-high-symbolic"
+                };
+                let text = if muted { "Muted".to_string() } else { format!("{}%", (level * 100.0).round()) };
+                (name, if muted { 0.0 } else { level }, text, false)
+            }
+            Hud::Brightness(level) => {
+                ("display-brightness-symbolic", level, format!("{}%", (level * 100.0).round()), false)
+            }
+            Hud::Power { charging, level } => (
+                if charging { "battery-full-charging-symbolic" } else { "battery-good-symbolic" },
+                level as f32 / 100.0,
+                if charging { format!("Charging · {level}%") } else { format!("On battery · {level}%") },
+                charging,
+            ),
+        };
+        let fill = level.clamp(0.0, 1.0);
+        let filled = ((fill * 1000.0).round() as u16).max(1);
+        let empty = (1000u16.saturating_sub(filled)).max(1);
+        let bar = widget::Row::new()
+            .push(
+                container(widget::Space::new())
+                    .width(Length::FillPortion(filled))
+                    .height(Length::Fixed(6.0))
+                    .class(cosmic::theme::Container::custom(move |theme| {
+                        let color: Color = if charge {
+                            Color::from_rgb8(0x39, 0xff, 0x6a)
+                        } else {
+                            theme.cosmic().background(theme.transparent).on.into()
+                        };
+                        container::Style {
+                            background: Some(faded(color).into()),
+                            border: cosmic::iced::Border { radius: 3.0.into(), ..Default::default() },
+                            ..Default::default()
+                        }
+                    })),
+            )
+            .push(
+                container(widget::Space::new())
+                    .width(Length::FillPortion(empty))
+                    .height(Length::Fixed(6.0))
+                    .class(cosmic::theme::Container::custom(|theme| {
+                        let on: Color = theme.cosmic().background(theme.transparent).on.into();
+                        container::Style {
+                            background: Some(faded(Color { a: 0.18, ..on }).into()),
+                            border: cosmic::iced::Border { radius: 3.0.into(), ..Default::default() },
+                            ..Default::default()
+                        }
+                    })),
+            )
+            .spacing(0)
+            .width(Length::Fill)
+            .align_y(Alignment::Center);
+        Some(
+            widget::Row::new()
+                .push(widget::icon(icons::named(icon_name)).size(18))
+                .push(bar)
+                .push(font::caption(label).font(font::semibold()))
+                .spacing(spacing.space_xs)
+                .align_y(Alignment::Center)
+                .width(Length::Fill)
+                .padding([spacing.space_xxs, spacing.space_xxs])
+                .into(),
+        )
     }
 }
