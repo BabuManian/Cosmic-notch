@@ -45,7 +45,18 @@ fn connection() -> Result<Connection, String> {
     }
     // The island's own connection belongs to its toolkit; this is a second one,
     // to the session's display. (In a Flatpak that one is sandboxed and offers no clipboard access.)
-    let connection = Connection::connect_to_env().map_err(|e| e.to_string())?;
+    // Not `connect_to_env`: launched by the panel, the island has WAYLAND_SOCKET,
+    // a connection the toolkit already uses. Open a fresh one to the display.
+    let display = std::env::var_os("WAYLAND_DISPLAY").unwrap_or_else(|| "wayland-0".into());
+    let path = std::path::Path::new(&display);
+    let path = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        let runtime = std::env::var_os("XDG_RUNTIME_DIR").ok_or("XDG_RUNTIME_DIR is not set")?;
+        std::path::Path::new(&runtime).join(path)
+    };
+    let stream = std::os::unix::net::UnixStream::connect(&path).map_err(|e| e.to_string())?;
+    let connection = Connection::from_socket(stream).map_err(|e| e.to_string())?;
     *slot = Some(connection.clone());
     Ok(connection)
 }
