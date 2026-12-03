@@ -3,6 +3,7 @@
 //! The island daemon: one overlay layer surface per output, drawn over the
 //! top panel. The panel applet keeps room for it and starts it.
 
+mod actions;
 mod events;
 mod home;
 mod settings;
@@ -256,6 +257,7 @@ pub struct Island {
     banner_generation: u64,
     /// The banner is a desktop notification, not one from the phone.
     banner_desktop: bool,
+    quick: actions::Quick,
     /// Recent desktop notifications, newest first.
     notif_log: std::collections::VecDeque<crate::modules::phone::Notification>,
     /// Volume, brightness or charger change shown below the compact island.
@@ -379,6 +381,7 @@ pub enum Message {
     BannerElapsed(u64),
     /// A desktop notification was sent (the daemon shows it too).
     Notified(crate::modules::phone::Notification),
+    Quick(actions::QuickAction),
     Hud(crate::modules::hud::Hud),
     HudElapsed(u64),
     Timer(timer::Message),
@@ -466,6 +469,7 @@ impl cosmic::Application for Island {
             banner: None,
             banner_generation: 0,
             banner_desktop: false,
+            quick: Default::default(),
             notif_log: Default::default(),
             hud: None,
             hud_generation: 0,
@@ -1200,10 +1204,11 @@ impl cosmic::Application for Island {
                     self.restart_compact_content();
                 }
             }
+            Message::Quick(action) => return self.quick_action(action),
             Message::Notified(notification) => {
                 self.notif_log.push_front(notification.clone());
                 self.notif_log.truncate(20);
-                if !self.surfaces.values().any(|s| s.expanded) {
+                if !self.quick.silenced && !self.surfaces.values().any(|s| s.expanded) {
                     self.banner_generation += 1;
                     self.banner = Some((notification, self.banner_generation));
                     self.banner_desktop = true;
@@ -1581,6 +1586,12 @@ impl Island {
         );
     }
 
+    /// Fold every open island back to compact.
+    pub(super) fn collapse_all(&mut self) -> Task<Message> {
+        let ids: Vec<_> = self.surfaces.iter().filter(|(_, s)| s.expanded).map(|(id, _)| *id).collect();
+        Task::batch(ids.into_iter().map(|id| self.set_expanded(id, false)).collect::<Vec<_>>())
+    }
+
     fn set_expanded(&mut self, id: window::Id, expanded: bool) -> Task<Message> {
         let Some(state) = self.surfaces.get_mut(&id) else {
             return Task::none();
@@ -1594,6 +1605,7 @@ impl Island {
             state.pinned = false;
         }
         if expanded {
+            self.refresh_quick();
             // Opening on what dropped down: its tab.
             if self.timers.ringing.is_some() && self.shows(Tab::Timer) {
                 self.tab = Tab::Timer;

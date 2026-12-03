@@ -213,6 +213,7 @@ impl Island {
         if let Some(greeting) = self.greeting() {
             page = page.push(greeting);
         }
+        page = page.push(self.quick_actions());
         page = page.push(body);
         // The last desktop notifications, newest first.
         if !self.notif_log.is_empty() {

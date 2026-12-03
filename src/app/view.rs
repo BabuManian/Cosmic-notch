@@ -212,6 +212,9 @@ impl Island {
         if let Some(timer) = self.timer_inline(height) {
             row = row.push(timer);
         }
+        if let Some(indicators) = self.quick_indicators((height * 0.45).round() as u16) {
+            row = row.push(indicators);
+        }
         if spread {
             return row.into();
         }
